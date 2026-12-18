@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f6fed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="英作文特訓">
+<title>英作文特訓</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --main:#2f6fed; --ok:#1a9d55; --ng:#d6403a; --text:#222; --sub:#666; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Meiryo","Hiragino Sans",sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:720px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:8px 0 12px; }
+  .card { background:var(--card); border-radius:12px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,.08); margin-bottom:14px; }
+  .bar { display:flex; justify-content:space-between; font-size:13px; color:var(--sub); margin-bottom:8px; }
+  .timer { height:8px; background:#e3e8f3; border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .timer > div { height:100%; width:100%; background:var(--main); transition:width .1s linear; }
+  .ja { font-size:22px; font-weight:bold; line-height:1.5; margin:8px 0 16px; }
+  textarea { width:100%; font-size:18px; padding:10px; border:2px solid #cfd6e6; border-radius:8px; resize:vertical; font-family:inherit; }
+  textarea:focus { outline:none; border-color:var(--main); }
+  button { font-size:16px; padding:10px 18px; border:none; border-radius:8px; background:var(--main); color:#fff; cursor:pointer; margin:8px 8px 0 0; }
+  button.sub { background:#8a94a8; }
+  button.ok { background:var(--ok); } button.ng { background:var(--ng); }
+  button:disabled { opacity:.5; cursor:default; }
+  select, label { font-size:15px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .hidden { display:none; }
+  .model { font-size:20px; color:var(--ok); font-weight:bold; margin:6px 0; }
+  .alt { color:var(--sub); font-size:15px; margin:2px 0; }
+  .you { background:#f0f3fa; padding:8px 10px; border-radius:6px; margin:8px 0; word-break:break-word; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:12px; color:#fff; font-size:13px; }
+  .expl { background:#fffbea; border-left:4px solid #f0b400; padding:10px 12px; margin-top:10px; line-height:1.7; }
+  .expl b { color:#a06a00; }
+  mark.miss { background:#ffd9d6; } 
+  .hint { font-size:13px; color:var(--sub); }
+  details { margin:10px 0; padding:10px 12px; background:#f7f9fd; border-radius:8px; }
+  summary { cursor:pointer; font-weight:bold; }
+  input[type=text], input[type=password] { width:100%; padding:7px; font-size:14px; border:1px solid #cfd6e6; border-radius:6px; margin:3px 0 8px; }
+  .aibox { background:#eef4ff; border-left:4px solid var(--main); padding:10px 12px; margin-top:10px; line-height:1.7; }
+  .aibox .sc { font-size:22px; font-weight:bold; color:var(--main); }
+  .status { font-size:13px; color:var(--sub); min-height:1.2em; }
+  .big { font-size:40px; font-weight:bold; text-align:center; color:var(--main); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚡ 英作文特訓(1問ずつ即答)</h1>
+
+  <!-- 設定画面 -->
+  <div id="setup" class="card">
+    <div class="row">
+      <label>レベル:
+        <select id="level">
+          <option value="0">すべて</option>
+          <option value="1">初級(中学レベル)</option>
+          <option value="2">中級(高校〜TOEIC)</option>
+          <option value="3">上級(ビジネス・複文)</option>
+        </select>
+      </label>
+      <label>制限時間:
+        <select id="limit">
+          <option value="0">なし</option>
+          <option value="15">15秒</option>
+          <option value="30" selected>30秒</option>
+          <option value="60">60秒</option>
+        </select>
+      </label>
+      <label>問題数:
+        <select id="count">
+          <option value="5">5問</option>
+          <option value="10" selected>10問</option>
+          <option value="0">全問</option>
+        </select>
+      </label>
+    </div>
+    <label><input type="checkbox" id="onlyWrong"> 間違えた問題だけ復習する(<span id="wrongCount">0</span>問)</label>
+    <details id="aiSettings">
+      <summary>🤖 AI設定(自動添削・問題の自動生成)</summary>
+      <p class="hint">OpenAI互換API(OpenAI、OpenRouter、Ollama等)に対応します。キーはこのブラウザの localStorage にのみ保存され、API提供元以外には送信されません。共有PCでは使わないでください。</p>
+      API Base URL<input type="text" id="apiBase" placeholder="https://api.openai.com/v1">
+      APIキー<input type="password" id="apiKey" placeholder="sk-...">
+      モデル名<input type="text" id="apiModel" placeholder="gpt-4o-mini">
+      <label><input type="checkbox" id="aiCheckOn" checked> 解答をAIで添削する</label><br>
+      <label><input type="checkbox" id="autoGen" checked> 未出題のAI問題が少なくなったら自動で補充する</label>
+      <div class="row">
+        <button id="saveAiBtn" class="sub">設定を保存</button>
+        <label>生成レベル: <select id="genLevel"><option value="0">ランダム</option><option value="1">初級</option><option value="2">中級</option><option value="3">上級</option></select></label>
+        <label>テーマ(任意): <input type="text" id="genTopic" placeholder="例: 旅行、ビジネス" style="width:160px;margin:0"></label>
+      </div>
+      <button id="genBtn">AIで問題を5問追加</button>
+      <span class="hint">AI追加問題: <span id="customCount">0</span>問(未出題 <span id="unseenCount">0</span>問)</span>
+      <div class="status" id="genStatus"></div>
+    </details>
+    <div><button id="startBtn">スタート</button></div>
+    <p class="hint">日本語を見て英語を入力し、Enterで判定。時間切れでも解答と解説が出ます。Enterキー中心で操作できます。</p>
+  </div>
+
+  <!-- 出題画面 -->
+  <div id="quiz" class="card hidden">
+    <div class="bar"><span id="progress"></span><span id="score"></span></div>
+    <div class="timer" id="timerWrap"><div id="timerBar"></div></div>
+    <div class="ja" id="ja"></div>
+    <div class="hint" id="hintLine"></div>
+    <textarea id="answer" rows="2" placeholder="英語で入力(Enterで判定 / Shift+Enterで改行)" autocomplete="off" spellcheck="false"></textarea>
+    <div>
+      <button id="submitBtn">判定 (Enter)</button>
+      <button id="hintBtn" class="sub">ヒント</button>
+      <button id="skipBtn" class="sub">わからない</button>
+    </div>
+
+    <div id="result" class="hidden">
+      <hr>
+      <span class="badge" id="verdict"></span>
+      <div class="you" id="youSaid"></div>
+      <div class="hint">模範解答</div>
+      <div class="model" id="model"></div>
+      <div id="alts"></div>
+      <div class="expl" id="expl"></div>
+      <div class="aibox hidden" id="aiBox"></div>
+      <div class="hint" style="margin-top:10px">自己採点(最終判断はあなたです):</div>
+      <button class="ok" id="okBtn">○ 言えた (1)</button>
+      <button class="ng" id="ngBtn">× 復習に入れる (2)</button>
+    </div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="final" class="card hidden">
+    <div class="big" id="finalScore"></div>
+    <p id="finalMsg" style="text-align:center"></p>
+    <div id="wrongList"></div>
+    <button id="againBtn">もう一度</button>
+  </div>
+</div>
+
+<script>
+// ===== 問題データ =====
+// ja:日本語 / en:模範解答(先頭が主) / alt:別解 / hint:ヒント / ex:解説 / lv:レベル
+const Q = [
+ // ---- 初級 ----
+ {lv:1, ja:"私は毎朝6時に起きます。", en:"I get up at six every morning.", alt:["I wake up at 6 every morning.","Every morning I get up at six."], hint:"get up / every morning", ex:"<b>習慣</b>は現在形。時刻の前は <b>at</b>。「毎朝」は <b>every morning</b>(前置詞 in は不要)。"},
+ {lv:1, ja:"彼は昨日、友達に会いました。", en:"He met his friend yesterday.", alt:["He saw his friend yesterday.","He met a friend of his yesterday."], hint:"meet の過去形", ex:"yesterday があるので<b>過去形</b>。meet → <b>met</b>(不規則変化)。"},
+ {lv:1, ja:"あなたは英語を話せますか。", en:"Can you speak English?", alt:["Do you speak English?"], hint:"can", ex:"「〜できる」は <b>can + 動詞の原形</b>。疑問文は can を文頭に出す。speak の後ろに前置詞 to は付けない。"},
+ {lv:1, ja:"私の父は車を持っていません。", en:"My father doesn't have a car.", alt:["My father does not have a car.","My father has no car."], hint:"三人称単数の否定", ex:"主語が三人称単数の一般動詞の否定は <b>doesn't + 原形</b>。have に s は付かない(doesn't have)。"},
+ {lv:1, ja:"今、雨が降っています。", en:"It is raining now.", alt:["It's raining now.","It is raining."], hint:"天気の it", ex:"今まさに起きている動作は<b>現在進行形</b>(be + ing)。天気は主語に <b>it</b> を使う。"},
+ {lv:1, ja:"この本は私にとって難しすぎます。", en:"This book is too difficult for me.", alt:["This book is too hard for me."], hint:"too ... for", ex:"<b>too + 形容詞</b>で「〜すぎる」。「〜にとって」は <b>for me</b>。"},
+ {lv:1, ja:"駅への行き方を教えてください。", en:"Please tell me how to get to the station.", alt:["Could you tell me how to get to the station?","Please tell me the way to the station."], hint:"how to", ex:"<b>how to + 動詞</b>で「〜の仕方」。get to の to を忘れやすい。「tell + 人 + もの」の語順。"},
+ {lv:1, ja:"私は先週、京都を訪れました。", en:"I visited Kyoto last week.", alt:["Last week I visited Kyoto.","I went to Kyoto last week."], hint:"last week に前置詞は不要", ex:"<b>last week</b> は前置詞なしで使う(× in last week)。visit は他動詞なので <b>visit Kyoto</b>(× visit to Kyoto)。"},
+ // ---- 中級 ----
+ {lv:2, ja:"私は3年間ずっと英語を勉強しています。", en:"I have been studying English for three years.", alt:["I have studied English for three years."], hint:"現在完了(進行)形 / for", ex:"過去から今まで続く動作は<b>現在完了(進行)形</b>。期間は <b>for + 期間</b>、起点は since。"},
+ {lv:2, ja:"もし明日晴れたら、ピクニックに行きましょう。", en:"If it is sunny tomorrow, let's go on a picnic.", alt:["If it's sunny tomorrow, let's go on a picnic.","If it is fine tomorrow, let's go on a picnic.","If the weather is nice tomorrow, let's go on a picnic."], hint:"if 節の中は現在形", ex:"時・条件を表す副詞節では<b>未来のことでも現在形</b>。× If it will be sunny。「ピクニックに行く」は <b>go on a picnic</b>。"},
+ {lv:2, ja:"この映画は見る価値があります。", en:"This movie is worth watching.", alt:["This film is worth watching.","This movie is worth seeing."], hint:"worth + ing", ex:"<b>be worth + 動名詞(-ing)</b>。worth の後ろは目的語が欠けた形になるため、× worth watching it。"},
+ {lv:2, ja:"彼女は私に、その窓を開けるように頼みました。", en:"She asked me to open the window.", alt:["She asked me to open that window."], hint:"ask 人 to 動詞", ex:"<b>ask + 人 + to 不定詞</b>「人に〜するよう頼む」。× asked me that I open …"},
+ {lv:2, ja:"私はその会議に出席できませんでした。", en:"I couldn't attend the meeting.", alt:["I could not attend the meeting.","I wasn't able to attend the meeting.","I was not able to attend the meeting.","I was unable to attend the meeting."], hint:"過去の「できなかった」", ex:"過去の否定は <b>couldn't</b> または <b>wasn't able to</b>。attend は他動詞なので前置詞 to / at は不要。"},
+ {lv:2, ja:"私はそのニュースを聞いて驚きました。", en:"I was surprised to hear the news.", alt:["I was surprised at the news.","I was surprised when I heard the news.","I was surprised by the news."], hint:"surprised", ex:"感情を受ける側は<b>過去分詞</b>(surprised)。原因は <b>to 不定詞</b>(感情の原因)で表せる。× I surprised。"},
+ {lv:2, ja:"私が最後にそこへ行ったのは5年前です。", en:"I last went there five years ago.", alt:["It has been five years since I last went there.","It is five years since I last went there.","I haven't been there for five years.","I have not been there for five years."], hint:"It has been ... since", ex:"<b>It has been + 期間 + since + 過去文</b>が定番。ago は過去形とセット(現在完了とは併用できない)。"},
+ {lv:2, ja:"あなたがここにいてくれて嬉しいです。", en:"I'm glad you are here.", alt:["I am glad you are here.","I'm glad that you are here.","I am glad that you are here.","I'm glad you're here.","I'm happy you are here.","I am happy that you are here."], hint:"glad / happy + (that)", ex:"感情の形容詞の後ろに <b>(that) + 文</b> を続けられる。that は省略可。"},
+ {lv:2, ja:"その問題は私が思っていたより簡単でした。", en:"The problem was easier than I thought.", alt:["The problem was easier than I had thought.","The question was easier than I thought.","The problem was easier than I expected."], hint:"比較級 + than", ex:"<b>比較級 + than + 主語 + 動詞</b>。easy → <b>easier</b>。than の後の thought は過去形。"},
+ {lv:2, ja:"私は電車の中で財布を盗まれました。", en:"I had my wallet stolen on the train.", alt:["My wallet was stolen on the train.","I had my wallet stolen in the train.","I had my wallet stolen on a train."], hint:"have + 目的語 + 過去分詞", ex:"被害は <b>have + もの + 過去分詞</b>(「〜される」)。電車「の中で」は <b>on the train</b>。シンプルに受け身でも可。"},
+ // ---- 上級 ----
+ {lv:3, ja:"もっと早く出発していれば、電車に間に合ったのに。", en:"If I had left earlier, I would have caught the train.", alt:["If I had left earlier, I could have caught the train.","If I'd left earlier, I would have caught the train.","Had I left earlier, I would have caught the train."], hint:"仮定法過去完了", ex:"過去の事実の反対は<b>仮定法過去完了</b>:<b>If + 主語 + had + 過去分詞, 主語 + would have + 過去分詞</b>。「電車に間に合う」は catch the train。"},
+ {lv:3, ja:"資料は明日までに送っていただけますか。", en:"Could you send me the materials by tomorrow?", alt:["Could you send me the documents by tomorrow?","Could you send the materials to me by tomorrow?","Would you send me the materials by tomorrow?","Could you please send me the materials by tomorrow?","Could you send me the documents by tomorrow?"], hint:"依頼 / 期限は by", ex:"丁寧な依頼は <b>Could you ...?</b>。<b>by</b> は「〜までに(期限)」、until は「〜までずっと」。"},
+ {lv:3, ja:"価格を考慮すると、この製品はかなり良いと言える。", en:"Considering the price, this product is quite good.", alt:["Considering the price, this product is pretty good.","Considering the price, this product is very good.","Given the price, this product is quite good.","Considering its price, this product is quite good.","Taking the price into account, this product is quite good."], hint:"considering / given", ex:"<b>considering + 名詞</b>「〜を考えると」は前置詞的に使える分詞。<b>given</b> も同様に使える。"},
+ {lv:3, ja:"彼がなぜ会議を欠席したのか、私にはわかりません。", en:"I don't know why he was absent from the meeting.", alt:["I do not know why he was absent from the meeting.","I don't know why he missed the meeting.","I do not know why he missed the meeting.","I don't know why he didn't attend the meeting.","I have no idea why he was absent from the meeting.","I have no idea why he missed the meeting."], hint:"間接疑問は平叙文の語順", ex:"間接疑問は <b>疑問詞 + 主語 + 動詞</b>の語順。× why was he absent。「欠席する」は <b>be absent from</b> / <b>miss</b>。"},
+ {lv:3, ja:"この計画を成功させるには、全員の協力が必要です。", en:"We need everyone's cooperation to make this plan succeed.", alt:["Everyone's cooperation is necessary to make this plan a success.","Everyone's cooperation is necessary for this plan to succeed.","Everyone's cooperation is essential for this plan to succeed.","We need everyone's cooperation for this plan to succeed.","We need everyone's help to make this plan a success.","We need everyone's cooperation to make this plan a success.","Everyone's cooperation is needed for this plan to succeed."], hint:"for 人 to 不定詞", ex:"目的の <b>to 不定詞</b>に意味上の主語を付けるときは <b>for + 名詞 + to + 動詞</b>。「成功させる」は make ... a success。"},
+ {lv:3, ja:"東京は、人口が多いことで知られています。", en:"Tokyo is known for its large population.", alt:["Tokyo is famous for its large population.","Tokyo is known for having a large population.","Tokyo is known for its big population.","Tokyo is known for its high population.","Tokyo is famous for its large population."], hint:"be known for", ex:"<b>be known for ~</b>「〜で知られる」。人口が「多い」は many ではなく <b>large</b>(population は large / small で表す)。"},
+ {lv:3, ja:"私は彼に、約束を守るよう強く勧めました。", en:"I strongly advised him to keep his promise.", alt:["I strongly urged him to keep his promise.","I strongly advised him to keep the promise.","I strongly recommended that he keep his promise.","I strongly advised him to keep his word."], hint:"advise 人 to", ex:"<b>advise + 人 + to 不定詞</b>。「約束を守る」は <b>keep one's promise</b>。recommend の場合は that 節で動詞は原形(仮定法現在)。"},
+ {lv:3, ja:"忙しいにもかかわらず、彼は手伝いに来てくれた。", en:"Although he was busy, he came to help me.", alt:["Despite being busy, he came to help me.","In spite of being busy, he came to help me.","Even though he was busy, he came to help me.","Although he was busy, he came to help.","Despite his busy schedule, he came to help me.","Even though he was busy, he came to help.","Despite being busy, he came to help.","Although he was busy, he came to help us.","He was busy, but he came to help me.","He was busy, but he came to help."], hint:"譲歩 although / despite", ex:"<b>although + 文</b>/<b>despite + 名詞(動名詞)</b>の使い分けが重要。although と but は同時に使わない(× Although ..., but ...)。"}
+];
+
+// ===== 状態 =====
+const $ = id => document.getElementById(id);
+let queue=[], idx=0, correct=0, wrongThisRun=[], timerId=null, remain=0, limitSec=0, answered=false, selfGrade=null;
+const WKEY = "eisakubun_wrong";
+const getWrong = () => { try { return JSON.parse(localStorage.getItem(WKEY)||"[]"); } catch(e){ return []; } };
+const setWrong = a => localStorage.setItem(WKEY, JSON.stringify(a));
+const refreshWrongCount = () => $("wrongCount").textContent = getWrong().length;
+refreshWrongCount();
+
+// ===== 判定ロジック =====
+const normalize = s => s.toLowerCase()
+  .replace(/[’‘]/g,"'").replace(/[.,!?;:"“”]/g," ")
+  .replace(/\bi'm\b/g,"i am").replace(/\bit's\b/g,"it is").replace(/\blet's\b/g,"let us")
+  .replace(/\bdon't\b/g,"do not").replace(/\bdoesn't\b/g,"does not").replace(/\bcouldn't\b/g,"could not")
+  .replace(/\bwasn't\b/g,"was not").replace(/\bhaven't\b/g,"have not").replace(/\bi'd\b/g,"i had")
+  .replace(/\byou're\b/g,"you are").replace(/\bhe's\b/g,"he is").replace(/\bshe's\b/g,"she is")
+  .replace(/\s+/g," ").trim();
+function similarity(a,b){ // 単語の一致率(Dice係数)
+  const A=normalize(a).split(" ").filter(Boolean), B=normalize(b).split(" ").filter(Boolean);
+  if(!A.length||!B.length) return 0;
+  const cnt={}; B.forEach(w=>cnt[w]=(cnt[w]||0)+1);
+  let hit=0; A.forEach(w=>{ if(cnt[w]>0){hit++;cnt[w]--;} });
+  return 2*hit/(A.length+B.length);
+}
+function judge(user,q){
+  const all=[q.en,...(q.alt||[])];
+  if(all.some(a=>normalize(a)===normalize(user))) return {type:"ok",best:q.en};
+  let best=all[0],s=0;
+  all.forEach(a=>{const v=similarity(user,a); if(v>s){s=v;best=a;}});
+  return {type:s>=0.75?"close":"ng",score:s,best};
+}
+function esc(s){ return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function markMissing(user,model){ // 模範にない語を赤で示す
+  const m=new Set(normalize(model).split(" "));
+  return user.split(/\s+/).filter(Boolean).map(w=>{
+    const n=normalize(w); return (n && !m.has(n)) ? `<mark class="miss">${esc(w)}</mark>` : esc(w);
+  }).join(" ");
+}
+
+// ===== 進行 =====
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+$("startBtn").onclick = () => {
+  const lv=+$("level").value, only=$("onlyWrong").checked, n=+$("count").value;
+  limitSec=+$("limit").value;
+  let pool;
+  if(only){ const w=new Set(getWrong()); pool=allQ().filter(q=>w.has(q.ja)); if(!pool.length){alert("復習する問題がありません。"); return;} }
+  else pool=allQ().filter(q=>lv===0||q.lv===lv);
+  queue=shuffle(pool.slice()); if(n>0) queue=queue.slice(0,n);
+  idx=0; correct=0; wrongThisRun=[];
+  $("setup").classList.add("hidden"); $("final").classList.add("hidden"); $("quiz").classList.remove("hidden");
+  showQ();
+};
+
+function showQ(){
+  const q=queue[idx]; answered=false; selfGrade=null;
+  markSeen(q); maybeAutoGen();
+  $("progress").textContent=`第 ${idx+1} 問 / ${queue.length}  (レベル${q.lv})`;
+  $("score").textContent=`正解 ${correct}`;
+  $("ja").textContent=q.ja; $("hintLine").textContent="";
+  $("answer").value=""; $("answer").disabled=false;
+  $("result").classList.add("hidden"); $("aiBox").classList.add("hidden");
+  $("submitBtn").disabled=false; $("hintBtn").disabled=false; $("skipBtn").disabled=false;
+  $("answer").focus(); startTimer();
+}
+function startTimer(){
+  clearInterval(timerId);
+  $("timerWrap").style.visibility = limitSec? "visible":"hidden";
+  if(!limitSec) return;
+  remain=limitSec*1000; $("timerBar").style.width="100%"; $("timerBar").style.background="";
+  timerId=setInterval(()=>{
+    remain-=100; $("timerBar").style.width=Math.max(0,remain/(limitSec*1000)*100)+"%";
+    if(remain<limitSec*300) $("timerBar").style.background="var(--ng)";
+    if(remain<=0){ clearInterval(timerId); finish(true); }
+  },100);
+}
+function finish(timeout,skip){
+  if(answered) return; answered=true; clearInterval(timerId);
+  const q=queue[idx], user=$("answer").value.trim();
+  $("answer").disabled=true; $("submitBtn").disabled=true; $("hintBtn").disabled=true; $("skipBtn").disabled=true;
+  let verdict,color;
+  if(skip||!user){ verdict = timeout? "時間切れ":"未回答"; color="#8a94a8"; }
+  else {
+    const r=judge(user,q);
+    if(r.type==="ok"){ verdict="◎ 模範解答と一致"; color="var(--ok)"; }
+    else if(r.type==="close"){ verdict="△ 近い(表現の違いか確認)"; color="#e08a00"; }
+    else { verdict="× 要確認"; color="var(--ng)"; }
+  }
+  $("verdict").textContent=verdict; $("verdict").style.background=color;
+  $("youSaid").innerHTML = user ? "あなたの解答: "+markMissing(user,q.en) : "あなたの解答: (なし)";
+  $("model").textContent=q.en;
+  $("alts").innerHTML = (q.alt&&q.alt.length) ? q.alt.slice(0,3).map(a=>`<div class="alt">別解: ${esc(a)}</div>`).join("") : "";
+  $("expl").innerHTML="<b>解説</b><br>"+q.ex;
+  $("result").classList.remove("hidden");
+  $("okBtn").focus();
+  runAiCheck(q,user);
+}
+function grade(ok){
+  if(!answered||selfGrade!==null) return; selfGrade=ok;
+  const q=queue[idx], w=new Set(getWrong());
+  if(ok){ correct++; w.delete(q.ja); } else { w.add(q.ja); wrongThisRun.push(q); }
+  setWrong([...w]); refreshWrongCount();
+  idx++;
+  if(idx>=queue.length) showFinal(); else showQ();
+}
+function showFinal(){
+  $("quiz").classList.add("hidden"); $("final").classList.remove("hidden");
+  const pct=Math.round(correct/queue.length*100);
+  $("finalScore").textContent=`${correct} / ${queue.length} (${pct}%)`;
+  $("finalMsg").textContent = pct>=80?"素晴らしい!この調子で上のレベルへ。":pct>=50?"良いペースです。×の問題を復習しましょう。":"まずは復習モードで間違えた問題を固めましょう。";
+  $("wrongList").innerHTML = wrongThisRun.length
+    ? "<b>復習リスト</b>"+wrongThisRun.map(q=>`<div class="you">${esc(q.ja)}<br><span style="color:var(--ok)">${esc(q.en)}</span></div>`).join("") : "";
+}
+
+// ===== AI連携 =====
+const CKEY="eisakubun_custom", SKEY="eisakubun_seen", AKEY="eisakubun_ai";
+const loadJson=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } };
+const getCustom=()=>loadJson(CKEY,[]);
+const allQ=()=>Q.concat(getCustom());
+const getSeen=()=>new Set(loadJson(SKEY,[]));
+function markSeen(q){ const s=getSeen(); if(!s.has(q.ja)){ s.add(q.ja); localStorage.setItem(SKEY,JSON.stringify([...s])); refreshCustomCount(); } }
+function refreshCustomCount(){
+  const c=getCustom(), s=getSeen();
+  $("customCount").textContent=c.length; $("unseenCount").textContent=c.filter(q=>!s.has(q.ja)).length;
+}
+function aiCfg(){
+  const base=($("apiBase").value.trim()||"https://api.openai.com/v1").replace(/\/+$/,"");
+  return {base, key:$("apiKey").value.trim(), model:$("apiModel").value.trim()||"gpt-4o-mini"};
+}
+function loadAiSettings(){
+  const c=loadJson(AKEY,{});
+  $("apiBase").value=c.base||""; $("apiKey").value=c.key||""; $("apiModel").value=c.model||"";
+  $("aiCheckOn").checked=c.check!==false; $("autoGen").checked=c.auto!==false;
+}
+function saveAiSettings(){
+  localStorage.setItem(AKEY,JSON.stringify({base:$("apiBase").value.trim(),key:$("apiKey").value.trim(),model:$("apiModel").value.trim(),check:$("aiCheckOn").checked,auto:$("autoGen").checked}));
+}
+loadAiSettings(); refreshCustomCount();
+$("saveAiBtn").onclick=()=>{ saveAiSettings(); $("genStatus").textContent="設定を保存しました。"; };
+["aiCheckOn","autoGen"].forEach(id=>$(id).addEventListener("change",saveAiSettings));
+
+async function callAI(system,user,temperature){
+  const c=aiCfg();
+  if(!c.key) throw new Error("APIキーが未設定です(AI設定を開いてください)");
+  const res=await fetch(c.base+"/chat/completions",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+c.key},
+    body:JSON.stringify({model:c.model,temperature,messages:[{role:"system",content:system},{role:"user",content:user}]})
+  });
+  if(!res.ok){ const t=await res.text(); throw new Error("API エラー "+res.status+": "+t.slice(0,200)); }
+  const data=await res.json();
+  const text=data.choices?.[0]?.message?.content||"";
+  const a=text.indexOf("{"), b=text.lastIndexOf("}");
+  if(a<0||b<a) throw new Error("AIの応答をJSONとして解釈できませんでした");
+  return JSON.parse(text.slice(a,b+1));
+}
+// AI出力のHTMLは <b> のみ許可
+const safeHtml=s=>esc(String(s||"")).replace(/&lt;(\/?)b&gt;/g,"<$1b>").replace(/\n/g,"<br>");
+
+// --- 添削 ---
+async function runAiCheck(q,user){
+  const box=$("aiBox");
+  if(!$("aiCheckOn").checked||!aiCfg().key||!user){ return; }
+  const myIdx=idx;
+  box.classList.remove("hidden"); box.innerHTML="🤖 AIが添削中...";
+  try{
+    const r=await callAI(
+      "あなたは日本人学習者向けの英作文の先生です。日本語の原文に対する学習者の英訳を添削します。文法・語彙・自然さを評価してください。意味が通じ文法的に正しい別表現は正解として扱い、模範解答との差だけで減点しないでください。必ず次のJSONのみを返してください: {\"score\":0〜100の整数,\"correct\":true/false,\"corrected\":\"学習者の文を最小限直した英文(完璧ならそのまま)\",\"feedback\":\"日本語での講評。誤りの理由と改善点を具体的に。2〜5文\",\"better\":\"より自然な言い方の例(任意)\"}",
+      `日本語: ${q.ja}\n模範解答: ${q.en}\n学習者の英訳: ${user}`, 0.2);
+    if(myIdx!==idx||!answered) return;
+    const score=Math.max(0,Math.min(100,Math.round(+r.score||0)));
+    box.innerHTML=`<b>🤖 AI添削</b> <span class="sc">${score}点</span> ${r.correct?"(正解扱い)":"(要修正)"}`
+      +`<div>修正後: <b>${safeHtml(r.corrected)}</b></div>`
+      +`<div>${safeHtml(r.feedback)}</div>`
+      +(r.better?`<div class="alt">より自然な例: ${esc(String(r.better))}</div>`:"");
+    $(r.correct?"okBtn":"ngBtn").style.outline="3px solid #ffd54a";
+    setTimeout(()=>{ $("okBtn").style.outline=""; $("ngBtn").style.outline=""; },8000);
+  }catch(e){
+    if(myIdx===idx) box.innerHTML="⚠ AI添削に失敗: "+esc(e.message);
+  }
+}
+
+// --- 問題生成 ---
+let generating=false;
+async function generateQuestions(n,silent){
+  if(generating) return 0; generating=true;
+  const st=$("genStatus"); if(!silent) st.textContent="🤖 問題を生成中...";
+  try{
+    const lvSel=+$("genLevel").value, topic=$("genTopic").value.trim();
+    const existing=allQ().map(q=>q.ja).slice(-60);
+    const lvText={1:"初級(中学レベルの文法)",2:"中級(高校〜TOEICレベル)",3:"上級(ビジネス・複文・仮定法など)"};
+    const r=await callAI(
+      "あなたは英作文教材の作成者です。日本語→英語の瞬間英作文用の問題を作ります。必ず次のJSONのみを返してください: {\"questions\":[{\"ja\":\"日本語文\",\"en\":\"模範解答\",\"alt\":[\"別解(あれば最大3つ)\"],\"hint\":\"ヒント(使う文法や語句)\",\"ex\":\"日本語の解説。文法ポイントと間違えやすい点を2〜3文。強調は<b>タグのみ使用可\",\"lv\":1〜3の整数}]}。日本語文は自然で、1文のみ、答えが大きくぶれないようにしてください。",
+      `${n}問作成してください。レベル: ${lvSel?lvText[lvSel]:"1〜3を混ぜる"}。${topic?"テーマ: "+topic+"。":""}次の既存問題と重複しないこと:\n${existing.join("\n")}`, 0.9);
+    const have=new Set(allQ().map(q=>q.ja));
+    const add=(r.questions||[]).filter(q=>q&&q.ja&&q.en&&q.ex&&!have.has(q.ja)).map(q=>({
+      lv:[1,2,3].includes(+q.lv)?+q.lv:(lvSel||2), ja:String(q.ja), en:String(q.en),
+      alt:Array.isArray(q.alt)?q.alt.map(String).slice(0,3):[], hint:String(q.hint||""), ex:safeHtml(q.ex), ai:true
+    }));
+    if(add.length){ localStorage.setItem(CKEY,JSON.stringify(getCustom().concat(add))); }
+    refreshCustomCount();
+    if(!silent) st.textContent=`${add.length}問追加しました。`;
+    return add.length;
+  }catch(e){
+    if(!silent) st.textContent="⚠ 生成に失敗: "+e.message;
+    return 0;
+  }finally{ generating=false; }
+}
+$("genBtn").onclick=()=>{ saveAiSettings(); generateQuestions(5,false); };
+function maybeAutoGen(){
+  if(!$("autoGen").checked||!aiCfg().key||generating) return;
+  const s=getSeen(), unseen=getCustom().filter(q=>!s.has(q.ja)).length;
+  if(unseen<5) generateQuestions(5,true);
+}
+
+// ===== イベント =====
+$("submitBtn").onclick=()=>finish(false,false);
+$("skipBtn").onclick=()=>finish(false,true);
+$("hintBtn").onclick=()=>{ $("hintLine").textContent="ヒント: "+queue[idx].hint; $("answer").focus(); };
+$("okBtn").onclick=()=>grade(true);
+$("ngBtn").onclick=()=>grade(false);
+$("againBtn").onclick=()=>{ $("final").classList.add("hidden"); $("setup").classList.remove("hidden"); };
+$("answer").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); finish(false,false);} });
+document.addEventListener("keydown",e=>{
+  if(!answered||$("quiz").classList.contains("hidden")) return;
+  if(e.key==="1") grade(true); else if(e.key==="2") grade(false);
+});
+</script>
+</body>
+</html>
